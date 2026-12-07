@@ -72,7 +72,7 @@ function baseUrl() {
 let code = makeCode();
 
 function renderLink() {
-  $("link").textContent = baseUrl() + "l?c=" + code;
+  $("link").textContent = baseUrl() + "l.html?c=" + code;
 }
 
 $("renew").onclick = () => { code = makeCode(); renderLink(); };
