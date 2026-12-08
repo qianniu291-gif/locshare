@@ -6,50 +6,63 @@
 <title>访问位置记录</title>
 <style>
   :root { color-scheme: light; }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
-    margin: 0; min-height: 100dvh; display: grid; place-items: center;
-    padding: 24px 18px;
+    margin: 0; min-height: 100dvh;
+    padding: 22px 16px 32px;
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-    background: #f8fafc; color: #0f172a;
+    background: #f5f6f8; color: #111827;
   }
-  .card { width: 100%; max-width: 420px; background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 24px; }
-  .head { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
-  .icon { width: 36px; height: 36px; border-radius: 50%; background: #2563eb; display: grid; place-items: center; color: #fff; flex: none; }
-  h1 { font-size: 17px; margin: 0; }
-  p { font-size: 14px; line-height: 1.7; color: #475569; margin: 0 0 14px; }
-  dl { margin: 0; background: #f8fafc; border-radius: 12px; padding: 14px; font-size: 14px; }
-  .r { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; }
-  .r dt { color: #64748b; flex: none; }
+  .card { max-width: 440px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 20px; }
+  .head { display: flex; align-items: center; gap: 9px; margin-bottom: 16px; }
+  .ico { width: 34px; height: 34px; border-radius: 50%; background: #2563eb; display: grid; place-items: center; color: #fff; flex: none; }
+  h1 { font-size: 16px; margin: 0; }
+  p { font-size: 13px; line-height: 1.7; color: #4b5563; margin: 0 0 12px; }
+  dl { margin: 0; background: #f8f9fb; border-radius: 11px; padding: 12px 14px; font-size: 13px; }
+  .r { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+  .r dt { color: #6b7280; flex: none; }
   .r dd { margin: 0; text-align: right; font-weight: 500; word-break: break-all; }
-  .note { font-size: 12px; line-height: 1.6; color: #94a3b8; margin-top: 14px; }
-  .foot { text-align: center; font-size: 12px; color: #cbd5e1; margin-top: 18px; }
+  button {
+    width: 100%; border: 0; border-radius: 11px; padding: 13px;
+    font-size: 15px; font-weight: 500; background: #2563eb; color: #fff; margin-top: 14px;
+  }
+  button[disabled] { opacity: .5; }
+  button.gps { background: #059669; }
+  .tip { font-size: 12px; line-height: 1.6; color: #9ca3af; margin-top: 12px; }
+  .err { color: #dc2626; }
 </style>
 </head>
 <body>
 <div class="card">
   <div class="head">
-    <div class="icon">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <div class="ico">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
       </svg>
     </div>
     <h1>访问位置记录</h1>
   </div>
 
-  <p id="msg">正在记录本次访问的网络位置…</p>
+  <p id="msg">正在记录本次访问的网络地区…</p>
 
-  <dl id="detail" style="display:none">
-    <div class="r"><dt>地区</dt><dd id="v-place">—</dd></div>
+  <dl id="netBox" style="display:none">
+    <div class="r"><dt>网络地区</dt><dd id="v-place">—</dd></div>
     <div class="r"><dt>网络服务商</dt><dd id="v-isp">—</dd></div>
     <div class="r"><dt>记录时间</dt><dd id="v-time">—</dd></div>
   </dl>
 
-  <p class="note" id="note" style="display:none">
-    记录的是网络出口所在城市，精度为城市级，误差数公里，不作为精确位置依据。
+  <button id="gpsBtn" class="gps" style="display:none">获取精确位置</button>
+
+  <dl id="gpsBox" style="display:none;margin-top:12px">
+    <div class="r"><dt>精确坐标</dt><dd id="v-gps">—</dd></div>
+    <div class="r"><dt>定位精度</dt><dd id="v-acc">—</dd></div>
+  </dl>
+
+  <p class="tip" id="tip" style="display:none">
+    网络地区为城市级，误差数公里。点上方按钮可自愿授权获取精确位置，不点则不获取。
   </p>
+  <p class="tip err" id="err" style="display:none"></p>
 </div>
-<div class="foot">本页面仅记录访问时的网络地区，不采集通讯录、文件或设备标识。</div>
 
 <script>
 const REDIS_URL = "https://precious-crawdad-208831.upstash.io";
@@ -57,110 +70,149 @@ const REDIS_TOKEN = "gQAAAAAAAy-_AAIgcDI5NGUwMmUwYWNkNjQ0NGU2YjYxZDYzY2Q2NGZhNTJ
 
 const $ = (id) => document.getElementById(id);
 
-function qs(name) {
-  return new URLSearchParams(location.search).get(name) || "";
-}
-
+function qs(n) { return new URLSearchParams(location.search).get(n) || ""; }
 function newId() {
   const t = Date.now().toString(36).slice(-5).toUpperCase();
   const r = Math.random().toString(16).slice(2, 8).toUpperCase();
   return t + "-" + r;
 }
-
-async function redis(cmd) {
-  const path = cmd.map((p) => encodeURIComponent(String(p))).join("/");
-  const res = await fetch(REDIS_URL + "/" + path, {
+async function redis(path) {
+  const res = await fetch(REDIS_URL + path, {
     headers: { Authorization: "Bearer " + REDIS_TOKEN },
+    cache: "no-store",
   });
   if (!res.ok) throw new Error("redis " + res.status);
   return (await res.json()).result;
 }
-
-function fmtTime(iso) {
-  const d = new Date(iso);
-  return d.toLocaleString("zh-CN", { hour12: false });
+async function save(row) {
+  await redis("/hset/visits/" + encodeURIComponent(row.id) + "/" + encodeURIComponent(JSON.stringify(row)));
+}
+function fmt(iso) {
+  return new Date(iso).toLocaleString("zh-CN", { hour12: false });
 }
 
-async function main() {
+let currentRow = null;
+
+async function recordNet() {
   const linkId = qs("c") || "direct";
   let geo = null;
 
-  async function tryGeo(url, timeoutMs) {
+  async function tryGeo(url, ms) {
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      const timer = setTimeout(() => ctrl.abort(), ms);
       const res = await fetch(url, { cache: "no-store", signal: ctrl.signal });
       clearTimeout(timer);
       if (!res.ok) return null;
       const j = await res.json();
       if (!j || j.success === false) return null;
-      const conn = j.connection || {};
+      const c = j.connection || {};
       return {
         ip: j.ip || "",
         city: j.city || "",
         region: j.region || "",
         country: j.country || j.country_name || "",
-        country_code: j.country_code || j.countryCode || "",
-        isp: conn.isp || conn.org || j.org || j.asn || "",
+        countryCode: j.country_code || j.countryCode || "",
+        isp: c.isp || c.org || j.org || "",
         latitude: typeof j.latitude === "number" ? j.latitude : null,
         longitude: typeof j.longitude === "number" ? j.longitude : null,
         tz: (j.timezone && j.timezone.id) || j.timezone || "",
       };
-    } catch {
-      return null;
-    }
+    } catch { return null; }
   }
 
-  // 两个源并行，谁先返回用谁，最慢 3 秒
-  const [g1, g2] = await Promise.allSettled([
+  const [a, b] = await Promise.allSettled([
     tryGeo("https://ipwho.is/?fields=success,ip,city,region,country,country_code,connection,latitude,longitude,timezone", 3000),
     tryGeo("https://ipapi.co/json/", 3000),
   ]);
-  geo =
-    (g1.status === "fulfilled" && g1.value) ||
-    (g2.status === "fulfilled" && g2.value) ||
-    null;
+  geo = (a.status === "fulfilled" && a.value) || (b.status === "fulfilled" && b.value) || null;
 
   const row = {
     id: newId(),
     linkId,
-    ip: geo ? String(geo.ip || "") : "",
-    city: geo ? String(geo.city || "") : "",
-    region: geo ? String(geo.region || "") : "",
-    country: geo ? String(geo.country || "") : "",
-    countryCode: geo ? String(geo.country_code || "") : "",
-    isp: geo && geo.connection ? String(geo.connection.isp || geo.connection.org || "") : "",
-    latitude: geo && typeof geo.latitude === "number" ? geo.latitude : null,
-    longitude: geo && typeof geo.longitude === "number" ? geo.longitude : null,
-    timezone: geo ? String(geo.tz || "") : "",
+    ip: geo ? geo.ip : "",
+    city: geo ? geo.city : "",
+    region: geo ? geo.region : "",
+    country: geo ? geo.country : "",
+    countryCode: geo ? geo.countryCode : "",
+    isp: geo ? geo.isp : "",
+    latitude: geo ? geo.latitude : null,
+    longitude: geo ? geo.longitude : null,
+    timezone: geo ? geo.tz : "",
     userAgent: navigator.userAgent,
     referer: document.referrer || "",
     submittedAt: new Date().toISOString(),
+    gpsLat: null,
+    gpsLon: null,
+    gpsAccuracy: null,
+    gpsAt: null,
   };
 
   try {
-    await redis(["hset", "visits", row.id, JSON.stringify(row)]);
-    show(row, false);
+    await save(row);
+    currentRow = row;
+    const place = [row.country, row.region, row.city].filter(Boolean).join(" ") || "未知地区";
+    $("msg").textContent = "本次访问已记录。";
+    $("v-place").textContent = place;
+    $("v-isp").textContent = row.isp || "未知";
+    $("v-time").textContent = fmt(row.submittedAt);
+    $("netBox").style.display = "";
+    $("tip").style.display = "";
+    $("gpsBtn").style.display = "";
   } catch (e) {
-    $("msg").textContent = "记录未能完成，可能网络受限。";
-    $("note").style.display = "block";
-    $("note").textContent = "错误：" + e.message;
+    $("msg").textContent = "记录未能完成。";
+    $("err").textContent = "错误：" + e.message;
+    $("err").style.display = "";
   }
 }
 
-function show(row, deduped) {
-  const place = [row.country, row.region, row.city].filter(Boolean).join(" ") || "未知地区";
-  $("msg").innerHTML = deduped
-    ? "本次访问此前已记录过，这里显示最近一次的结果。"
-    : "本次访问的<strong>网络位置</strong>已记录。";
-  $("v-place").textContent = place;
-  $("v-isp").textContent = row.isp || "未知";
-  $("v-time").textContent = fmtTime(row.submittedAt);
-  $("detail").style.display = "";
-  $("note").style.display = "block";
-}
+$("gpsBtn").onclick = () => {
+  if (!currentRow) return;
+  if (!navigator.geolocation) {
+    $("err").textContent = "当前浏览器不支持定位，请改用系统浏览器打开。";
+    $("err").style.display = "";
+    return;
+  }
+  $("gpsBtn").disabled = true;
+  $("gpsBtn").textContent = "正在定位…";
+  $("err").style.display = "none";
 
-main();
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      const c = pos.coords;
+      currentRow.gpsLat = c.latitude;
+      currentRow.gpsLon = c.longitude;
+      currentRow.gpsAccuracy = c.accuracy;
+      currentRow.gpsAt = new Date().toISOString();
+      try {
+        await save(currentRow);
+        $("v-gps").textContent = c.latitude.toFixed(6) + ", " + c.longitude.toFixed(6);
+        $("v-acc").textContent = "± " + Math.round(c.accuracy) + " 米";
+        $("gpsBox").style.display = "";
+        $("gpsBtn").textContent = "位置已提交";
+      } catch (e) {
+        $("gpsBtn").disabled = false;
+        $("gpsBtn").textContent = "重新获取";
+        $("err").textContent = "提交失败：" + e.message;
+        $("err").style.display = "";
+      }
+    },
+    (err) => {
+      $("gpsBtn").disabled = false;
+      $("gpsBtn").textContent = "重新获取精确位置";
+      const map = {
+        1: "你拒绝了定位授权，无法获取精确位置。",
+        2: "定位不可用，请检查系统定位开关。",
+        3: "定位超时，请重试。",
+      };
+      $("err").textContent = map[err.code] || "定位失败：" + err.message;
+      $("err").style.display = "";
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+  );
+};
+
+recordNet();
 </script>
 </body>
 </html>
