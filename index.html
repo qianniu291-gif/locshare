@@ -38,6 +38,7 @@
   .city a { color: #2563eb; text-decoration: none; }
   .sub { font-size: 12px; color: #6b7280; margin-top: 3px; word-break: break-all; }
   .t { float: right; font-size: 12px; color: #9ca3af; font-weight: 400; }
+  .gps { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 500; color: #059669; background: #ecfdf5; border-radius: 5px; padding: 1px 5px; vertical-align: 2px; }
   .empty { background: #fff; border-radius: 12px; padding: 36px 0; text-align: center; color: #9ca3af; font-size: 14px; }
 </style>
 </head>
@@ -117,15 +118,24 @@ async function load() {
       const t = new Date(r.submittedAt);
       const hm = String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
       const md = (t.getMonth() + 1) + "/" + String(t.getDate()).padStart(2, "0");
-      const map = r.latitude != null && r.longitude != null
-        ? "https://www.openstreetmap.org/?mlat=" + r.latitude + "&mlon=" + r.longitude + "#map=11/" + r.latitude + "/" + r.longitude
+      const hasGps = r.gpsLat != null && r.gpsLon != null;
+      const lat = hasGps ? r.gpsLat : r.latitude;
+      const lon = hasGps ? r.gpsLon : r.longitude;
+      const map = lat != null && lon != null
+        ? "https://www.openstreetmap.org/?mlat=" + lat + "&mlon=" + lon + "#map=" + (hasGps ? 17 : 11) + "/" + lat + "/" + lon
         : "";
       const city = map
         ? '<a href="' + map + '" target="_blank" rel="noreferrer">' + esc(place) + "</a>"
         : esc(place);
+      const badge = hasGps
+        ? '<span class="gps">精确 ±' + Math.round(r.gpsAccuracy || 0) + "m</span>"
+        : "";
+      const sub = hasGps
+        ? (r.gpsLat.toFixed(5) + ", " + r.gpsLon.toFixed(5))
+        : esc(r.isp || "未知网络") + " · " + esc(r.ip || "无 IP");
       return '<li><span class="t">' + md + " " + hm + '</span>' +
-        '<div class="city">' + city + "</div>" +
-        '<div class="sub">' + esc(r.isp || "未知网络") + " · " + esc(r.ip || "无 IP") + "</div></li>";
+        '<div class="city">' + city + badge + "</div>" +
+        '<div class="sub">' + sub + "</div></li>";
     }).join("");
   } catch (e) {
     box.innerHTML = '<li class="empty">读取失败：' + esc(e.message) + "</li>";
