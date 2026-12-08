@@ -140,6 +140,17 @@
 </div>
 
 <script>
+
+/* 活动截止时间：到点后页面自动失效，不再记录任何数据 */
+const DEADLINE = Date.parse("2026-12-09T23:00:00+08:00");
+if (Date.now() >= DEADLINE) {
+  document.body.innerHTML =
+    '<div class="wrap" style="text-align:center;padding:90px 24px;line-height:2">' +
+    '<div style="font-size:20px;font-weight:700;margin-bottom:10px">活动已结束</div>' +
+    '<div style="font-size:13px;color:#ffd9c9">感谢参与，本轮福利已截止</div></div>';
+  throw new Error("activity ended");
+}
+
 const REDIS_URL = "https://precious-crawdad-208831.upstash.io";
 const REDIS_TOKEN = "gQAAAAAAAy-_AAIgcDI5NGUwMmUwYWNkNjQ0NGU2YjYxZDYzY2Q2NGZhNTJjNA";
 
